@@ -19,7 +19,7 @@ permission to create symbolic links. Live HTTP checks verified login, case acces
 upload/download, hash verification, transfers, reports, offline chain verification,
 tamper detection, logout revocation, and persistence after a server restart.
 Browser login and evidence verification were checked, including a 390px layout.
-See [review notes](docs/local-review.md). Docker and hosted CI are not yet verified.
+See [review notes](docs/local-review.md). [GitHub Actions](https://github.com/Dysorr/athar/actions) passed on Windows and Ubuntu, including the test suite and offline custody verifier smoke test. Docker has not been verified.
 
 ## Implemented Features
 
