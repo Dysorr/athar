@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="case-detail-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Case {{ case.case_number }}</p>
+      <h1 id="case-detail-heading" class="page-heading">{{ case.title }}</h1>
+    </div>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-small" href="/cases/{{ case.id }}/report">Case Report (PDF/Print)</a>
+      <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}/report.json">JSON</a>
+      <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}/report.csv">CSV</a>
+      <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}/report/custody.json">Custody + Checkpoints</a>
+      <a class="btn btn-secondary btn-small" href="{{ url_for('cases_list_page').path }}">Back to Cases</a>
+    </div>
+  </div>
+
+  {% if error_message %}
+    <div class="alert alert-error" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  <div class="panel panel-spaced">
+    <dl class="meta-grid">
+      <div>
+        <dt>Case ID</dt>
+        <dd class="mono">{{ case.id }}</dd>
+      </div>
+      <div>
+        <dt>Status</dt>
+        <dd><span class="badge badge-active">{{ case.status }}</span></dd>
+      </div>
+      <div>
+        <dt>Created</dt>
+        <dd class="mono">{{ case.created_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</dd>
+      </div>
+    </dl>
+    {% if case.description %}
+      <p class="case-description">{{ case.description }}</p>
+    {% endif %}
+  </div>
+
+  <div class="panel panel-spaced">
+    <div class="section-header section-header-compact">
+      <div>
+        <h2>Registered Evidence</h2>
+        <p class="section-note">Original ingestion hashes are retained; verify stored bytes to detect changes.</p>
+      </div>
+      <a class="btn btn-primary btn-small" href="/cases/{{ case.id }}/evidence/new">Register Evidence Page</a>
+    </div>
+
+    <form method="get" action="/cases/{{ case.id }}" class="filter-bar" role="search">
+      <div class="form-field">
+        <label for="q">Search case evidence</label>
+        <input id="q" name="q" type="search" value="{{ q or '' }}" placeholder="Label, title, SHA-256 prefix, custodian...">
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-secondary btn-small">Filter</button>
+        {% if q %}
+          <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+
+    {% if evidence_items %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Title</th>
+              <th>Size</th>
+              <th>Original SHA-256</th>
+              <th>Verification</th>
+              <th>Ingested (UTC)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item, latest_vr in evidence_items %}
+            <tr>
+              <td><a class="table-link mono" href="/cases/{{ case.id }}/evidence/{{ item.id }}">{{ item.evidence_number }}</a></td>
+              <td>{{ item.title }}</td>
+              <td class="mono">{{ item.size_bytes }} B</td>
+              <td class="mono" title="{{ item.sha256_hex }}">{{ item.sha256_hex[:16] }}&hellip;</td>
+              <td>
+                {% if latest_vr %}
+                  <span class="badge badge-status-{{ latest_vr.status|lower }}">{% if latest_vr.status == "MATCH" %}[OK]{% else %}[!]{% endif %} {{ latest_vr.status }}</span>
+                  <div class="table-sub mono">{{ latest_vr.verified_at.strftime("%Y-%m-%d %H:%M UTC") }}</div>
+                {% else %}
+                  <span class="badge badge-pending">[—] Not yet verified</span>
+                {% endif %}
+              </td>
+              <td class="mono">{{ item.ingested_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if pagination and pagination.total_pages > 1 %}
+      <nav class="pagination" aria-label="Case evidence pagination">
+        {% if pagination.has_prev %}
+          <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}?q={{ (q or '')|urlencode }}&page={{ pagination.page - 1 }}">Previous</a>
+        {% endif %}
+        <span class="pagination-meta">Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
+        {% if pagination.has_next %}
+          <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}?q={{ (q or '')|urlencode }}&page={{ pagination.page + 1 }}">Next</a>
+        {% endif %}
+      </nav>
+      {% endif %}
+    {% else %}
+      <p class="empty-note">No evidence items have been registered in this case yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel panel-spaced">
+    <h2>Register Evidence Item</h2>
+    <p class="panel-note">
+      Uploaded files are stored as inert bytes outside public static directories.
+      Maximum file size: {{ max_upload_mib }} MiB &middot; Total lab quota: {{ storage_quota_mib }} MiB.
+    </p>
+    <div class="alert alert-info">
+      <strong>Integrity vs. Authenticity:</strong> SHA-256 hashing checks byte-level integrity after
+      ingestion (confirming whether stored bytes have changed). It does not prove authenticity,
+      origin, or that user-entered collection timestamps are independently verified.
+    </div>
+
+    <form
+      method="post"
+      action="/cases/{{ case.id }}/evidence"
+      enctype="multipart/form-data"
+      class="grid-form"
+    >
+      <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+
+      <div class="form-field">
+        <label for="evidence_number">Evidence Label</label>
+        <input id="evidence_number" name="evidence_number" type="text" placeholder="EV-001" required>
+      </div>
+
+      <div class="form-field">
+        <label for="title">Title</label>
+        <input id="title" name="title" type="text" placeholder="Firewall Auth Log Export" required>
+      </div>
+
+      <div class="form-field form-field-full">
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="2" placeholder="Context and scope of the collected item"></textarea>
+      </div>
+
+      <div class="form-field">
+        <label for="collection_time">Collection Time (User-Supplied ISO-8601)</label>
+        <input id="collection_time" name="collection_time" type="text" placeholder="2026-12-08T10:30:00" required>
+      </div>
+
+      <div class="form-field">
+        <label for="collection_timezone">Collection Timezone</label>
+        <input id="collection_timezone" name="collection_timezone" type="text" value="UTC" placeholder="UTC, Asia/Amman, or +03:00" required>
+      </div>
+
+      <div class="form-field">
+        <label for="collection_source">Collection Source / Method</label>
+        <input id="collection_source" name="collection_source" type="text" placeholder="Read-only USB capture from workstation" required>
+      </div>
+
+      <div class="form-field">
+        <label for="current_custodian">Current Custodian</label>
+        <input id="current_custodian" name="current_custodian" type="text" value="{{ auth.user.full_name }}" readonly>
+      </div>
+
+      <div class="form-field form-field-full">
+        <label for="file">Evidence File (Stored as Inert Bytes)</label>
+        <input id="file" name="file" type="file" required>
+      </div>
+
+      <div class="form-actions form-field-full">
+        <button type="submit" class="btn btn-primary">Register Evidence</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel panel-spaced">
+    <h2>Assigned Investigators</h2>
+    {% if members %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Full Name</th>
+              <th>Role</th>
+              <th>Assigned (UTC)</th>
+              {% if auth.user.is_admin %}<th>Action</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for membership, member in members %}
+            <tr>
+              <td class="mono">{{ member.username }}</td>
+              <td>{{ member.full_name }}</td>
+              <td>{{ member.role }}</td>
+              <td class="mono">{{ membership.assigned_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+              {% if auth.user.is_admin %}
+              <td>
+                <form method="post" action="/cases/{{ case.id }}/members/{{ member.id }}/remove" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+                  <button type="submit" class="btn btn-small btn-secondary">Remove</button>
+                </form>
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-note">No investigators are currently assigned to this case.</p>
+    {% endif %}
+
+    {% if auth.user.is_admin %}
+      {% if available_investigators %}
+      <form method="post" action="/cases/{{ case.id }}/members" class="inline-assign-form">
+        <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+        <label for="user_id">Assign Investigator</label>
+        <select id="user_id" name="user_id" required>
+          {% for inv in available_investigators %}
+            <option value="{{ inv.id }}">{{ inv.username }} — {{ inv.full_name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-small">Assign</button>
+      </form>
+      {% else %}
+        <p class="section-note">All active investigators are already assigned or no active investigators exist.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

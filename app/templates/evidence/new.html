@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="register-evidence-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Case {{ case.case_number }}</p>
+      <h1 id="register-evidence-heading" class="page-heading">Register Evidence Item</h1>
+    </div>
+    <a class="btn btn-secondary" href="/cases/{{ case.id }}">Back to Case</a>
+  </div>
+
+  {% if error_message %}
+    <div class="alert alert-error" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  <div class="panel">
+    <p class="panel-note">
+      Uploaded files are streamed to private storage outside public static directories and stored as
+      inert bytes. Maximum file size: {{ max_upload_mib }} MiB &middot; Total lab quota: {{ storage_quota_mib }} MiB.
+    </p>
+    <div class="alert alert-info">
+      <strong>Integrity vs. Authenticity:</strong> SHA-256 hashing checks byte-level integrity after
+      ingestion (confirming whether stored bytes have changed). It does not prove authenticity,
+      origin, or that user-entered collection timestamps are independently verified.
+    </div>
+
+    <form
+      method="post"
+      action="/cases/{{ case.id }}/evidence"
+      enctype="multipart/form-data"
+      class="grid-form"
+      data-prevent-double-submit
+    >
+      <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+
+      <div class="form-field">
+        <label for="evidence_number">Evidence Label</label>
+        <input id="evidence_number" name="evidence_number" type="text" placeholder="EV-001" required>
+      </div>
+
+      <div class="form-field">
+        <label for="title">Title</label>
+        <input id="title" name="title" type="text" placeholder="Firewall Auth Log Export" required>
+      </div>
+
+      <div class="form-field form-field-full">
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="3" placeholder="Context and scope of the collected item"></textarea>
+      </div>
+
+      <div class="form-field">
+        <label for="collection_time">Collection Time (User-Supplied ISO-8601)</label>
+        <input id="collection_time" name="collection_time" type="text" placeholder="2026-12-08T10:30:00" required>
+      </div>
+
+      <div class="form-field">
+        <label for="collection_timezone">Collection Timezone</label>
+        <input id="collection_timezone" name="collection_timezone" type="text" value="UTC" placeholder="UTC, Asia/Amman, or +03:00" required>
+      </div>
+
+      <div class="form-field">
+        <label for="collection_source">Collection Source / Method</label>
+        <input id="collection_source" name="collection_source" type="text" placeholder="Read-only USB capture from workstation" required>
+      </div>
+
+      <div class="form-field">
+        <label for="current_custodian">Initial Lab Custodian Label</label>
+        <input id="current_custodian" name="current_custodian" type="text" value="{{ auth.user.full_name }}" readonly>
+      </div>
+
+      <div class="form-field form-field-full">
+        <label for="file">Evidence File (Stored as Inert Bytes)</label>
+        <input id="file" name="file" type="file" required>
+      </div>
+
+      <div class="form-actions form-field-full">
+        <button type="submit" class="btn btn-primary" data-loading-text="Registering...">Register Evidence</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

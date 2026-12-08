@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="panel panel-narrow" aria-labelledby="login-heading">
+  <p class="eyebrow">Local Authentication</p>
+  <h1 id="login-heading">Sign In to Athar</h1>
+  <p class="panel-note">
+    Accounts are provisioned locally by an administrator. Public registration is disabled.
+  </p>
+
+  {% if error_message %}
+    <div class="alert alert-error" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('login_submit').path }}" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="form-field">
+      <label for="username">Username</label>
+      <input
+        id="username"
+        name="username"
+        type="text"
+        value="{{ username }}"
+        autocomplete="username"
+        required
+      >
+    </div>
+
+    <div class="form-field">
+      <label for="password">Password</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        autocomplete="current-password"
+        required
+      >
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Sign In</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

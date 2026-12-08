@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="transfers-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Chain of Custody</p>
+      <h1 id="transfers-heading" class="page-heading">Custody Transfer Inbox</h1>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard_page').path }}">Back to Dashboard</a>
+  </div>
+
+  <div class="panel panel-spaced">
+    <h2>Incoming Requests Awaiting Your Action</h2>
+    {% if incoming %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Evidence</th>
+              <th>From</th>
+              <th>Requested (UTC)</th>
+              <th>Notes</th>
+              <th>Decision</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in incoming %}
+            <tr>
+              <td>
+                {% if item.evidence and item.case %}
+                  <a class="table-link mono" href="/cases/{{ item.case.id }}/evidence/{{ item.evidence.id }}">{{ item.case.case_number }} / {{ item.evidence.evidence_number }}</a>
+                  <div class="table-sub">{{ item.evidence.title }}</div>
+                {% endif %}
+              </td>
+              <td>{{ item.from_user.full_name if item.from_user else "—" }} (<span class="mono">{{ item.from_user.username if item.from_user else "—" }}</span>)</td>
+              <td class="mono">{{ item.transfer.requested_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+              <td>{{ item.transfer.request_notes or "—" }}</td>
+              <td>
+                <div class="action-stack">
+                  <form method="post" action="/cases/{{ item.transfer.case_id }}/evidence/{{ item.transfer.evidence_id }}/custody/transfers/{{ item.transfer.id }}/accept" class="inline-form" data-prevent-double-submit>
+                    <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+                    <input type="hidden" name="version" value="{{ item.transfer.version }}">
+                    <button type="submit" class="btn btn-primary btn-small" data-loading-text="Accepting...">Accept</button>
+                  </form>
+                  <form method="post" action="/cases/{{ item.transfer.case_id }}/evidence/{{ item.transfer.evidence_id }}/custody/transfers/{{ item.transfer.id }}/decline" class="inline-form" data-prevent-double-submit>
+                    <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+                    <input type="hidden" name="version" value="{{ item.transfer.version }}">
+                    <button type="submit" class="btn btn-secondary btn-small" data-loading-text="Declining...">Decline</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-note">No incoming custody transfer requests are waiting for your acceptance.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel panel-spaced">
+    <h2>Your Outgoing Pending Requests</h2>
+    {% if outgoing %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Evidence</th>
+              <th>Recipient</th>
+              <th>Requested (UTC)</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in outgoing %}
+            <tr>
+              <td>
+                {% if item.evidence and item.case %}
+                  <a class="table-link mono" href="/cases/{{ item.case.id }}/evidence/{{ item.evidence.id }}">{{ item.case.case_number }} / {{ item.evidence.evidence_number }}</a>
+                {% endif %}
+              </td>
+              <td>{{ item.to_user.full_name if item.to_user else "—" }} (<span class="mono">{{ item.to_user.username if item.to_user else "—" }}</span>)</td>
+              <td class="mono">{{ item.transfer.requested_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+              <td>
+                <form method="post" action="/cases/{{ item.transfer.case_id }}/evidence/{{ item.transfer.evidence_id }}/custody/transfers/{{ item.transfer.id }}/cancel" class="inline-form" data-prevent-double-submit>
+                  <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+                  <input type="hidden" name="version" value="{{ item.transfer.version }}">
+                  <button type="submit" class="btn btn-secondary btn-small" data-loading-text="Cancelling...">Cancel</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-note">You have no outgoing pending custody transfers.</p>
+    {% endif %}
+  </div>
+
+  {% if other_pending %}
+  <div class="panel panel-spaced">
+    <h2>Other Pending Transfers in Accessible Cases</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Evidence</th>
+            <th>From &rarr; To</th>
+            <th>Requested (UTC)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in other_pending %}
+          <tr>
+            <td>
+              {% if item.evidence and item.case %}
+                <a class="table-link mono" href="/cases/{{ item.case.id }}/evidence/{{ item.evidence.id }}">{{ item.case.case_number }} / {{ item.evidence.evidence_number }}</a>
+              {% endif %}
+            </td>
+            <td>{{ item.from_user.username if item.from_user else "—" }} &rarr; {{ item.to_user.username if item.to_user else "—" }}</td>
+            <td class="mono">{{ item.transfer.requested_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="panel">
+    <h2>Resolved Transfer History</h2>
+    {% if resolved %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Evidence</th>
+              <th>From &rarr; To</th>
+              <th>Status</th>
+              <th>Resolved (UTC)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in resolved %}
+            <tr>
+              <td>
+                {% if item.evidence and item.case %}
+                  <a class="table-link mono" href="/cases/{{ item.case.id }}/evidence/{{ item.evidence.id }}">{{ item.case.case_number }} / {{ item.evidence.evidence_number }}</a>
+                {% endif %}
+              </td>
+              <td>{{ item.from_user.username if item.from_user else "—" }} &rarr; {{ item.to_user.username if item.to_user else "—" }}</td>
+              <td><span class="badge badge-active">{{ item.transfer.status }}</span></td>
+              <td class="mono">
+                {% if item.transfer.resolved_at %}
+                  {{ item.transfer.resolved_at.strftime("%Y-%m-%d %H:%M UTC") }}
+                {% else %}
+                  &mdash;
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if pagination.total_pages > 1 %}
+      <nav class="pagination" aria-label="Resolved transfers pagination">
+        {% if pagination.has_prev %}
+          <a class="btn btn-secondary btn-small" href="/transfers?page={{ pagination.page - 1 }}">Previous</a>
+        {% endif %}
+        <span class="pagination-meta">Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
+        {% if pagination.has_next %}
+          <a class="btn btn-secondary btn-small" href="/transfers?page={{ pagination.page + 1 }}">Next</a>
+        {% endif %}
+      </nav>
+      {% endif %}
+    {% else %}
+      <p class="empty-note">No resolved custody transfers have been recorded yet.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

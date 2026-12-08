@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero-panel" aria-labelledby="hero-heading">
+  <div class="hero-content">
+    <p class="eyebrow">Local Standalone Lab &middot; Accounts &amp; Authorization</p>
+    <h1 id="hero-heading">Digital Evidence Integrity &amp; Custody Lab</h1>
+    <p class="hero-lead">
+      Athar (<span lang="ar" dir="rtl">أثر</span>) is a standalone educational laboratory for practicing
+      digital evidence preservation, cryptographic verification, and chain-of-custody documentation.
+      Access is controlled by local accounts and explicit case assignments.
+    </p>
+    <div class="hero-actions">
+      {% if auth %}
+        <a class="btn btn-primary" href="{{ url_for('cases_list_page').path }}">Open Cases</a>
+        {% if auth.user.is_admin %}
+          <a class="btn btn-secondary" href="{{ url_for('admin_accounts_page').path }}">Manage Accounts</a>
+        {% endif %}
+      {% else %}
+        <a class="btn btn-primary" href="{{ url_for('login_form').path }}">Sign In</a>
+      {% endif %}
+      <button
+        type="button"
+        class="btn btn-secondary"
+        data-health-check
+        data-health-url="{{ url_for('health_check').path }}"
+      >
+        Verify Service Health
+      </button>
+    </div>
+    <div class="health-readout" data-health-output aria-live="polite">
+      <span class="health-label">Service status:</span>
+      <span class="health-value">Click &ldquo;Verify Service Health&rdquo; to query <code>/health</code>.</span>
+    </div>
+  </div>
+  <div class="hero-emblem" aria-hidden="true">
+    <img
+      src="{{ url_for('static', path='images/athar-logo-approved.png').path }}"
+      alt=""
+      class="hero-logo"
+    >
+  </div>
+</section>
+
+<section class="section-block" aria-labelledby="active-foundation-heading">
+  <div class="section-header">
+    <h2 id="active-foundation-heading">Active Capabilities</h2>
+    <p class="section-note">Implemented and verified in the current build.</p>
+  </div>
+  <div class="card-grid">
+    {% for item in foundation_capabilities %}
+    <article class="status-card status-card-active">
+      <div class="card-top">
+        <h3>{{ item.title }}</h3>
+        <span class="badge badge-active">{{ item.status }}</span>
+      </div>
+      <p>{{ item.description }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section-block" aria-labelledby="planned-stages-heading">
+  <div class="section-header">
+    <h2 id="planned-stages-heading">Planned Lab Modules</h2>
+    <p class="section-note">Scheduled for future stages; not yet active.</p>
+  </div>
+  <div class="card-grid">
+    {% for item in planned_stages %}
+    <article class="status-card status-card-pending">
+      <div class="card-top">
+        <h3>{{ item.title }}</h3>
+        <span class="badge badge-pending">{{ item.status }}</span>
+      </div>
+      <p>{{ item.description }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

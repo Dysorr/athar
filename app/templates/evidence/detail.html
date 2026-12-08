@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="evidence-detail-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Case {{ case.case_number }} &middot; Evidence {{ evidence.evidence_number }}</p>
+      <h1 id="evidence-detail-heading" class="page-heading">{{ evidence.title }}</h1>
+    </div>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="/cases/{{ case.id }}/evidence/{{ evidence.id }}/download">
+        Download Original Bytes
+      </a>
+      <a class="btn btn-secondary" href="/cases/{{ case.id }}/evidence/{{ evidence.id }}/report">
+        Printable Report
+      </a>
+      <a class="btn btn-secondary" href="/cases/{{ case.id }}">Back to Case</a>
+    </div>
+  </div>
+
+  {% if error_message %}
+    <div class="alert alert-error" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  {% if duplicate_matches %}
+  <div class="alert alert-warning" role="alert">
+    <strong>Duplicate SHA-256 Warning:</strong> Matching byte content appears in other accessible
+    evidence record(s):
+    {% for dup in duplicate_matches %}
+      <a class="table-link mono" href="/cases/{{ dup.case_id }}/evidence/{{ dup.evidence_id }}">{{ dup.case_number }} / {{ dup.evidence_number }}</a>{% if not loop.last %}, {% endif %}
+    {% endfor %}.
+    A matching hash indicates identical bytes only; it is not proof of duplicate provenance.
+  </div>
+  {% endif %}
+
+  {% if evidence.description %}
+  <div class="panel panel-spaced">
+    <h2>Description</h2>
+    <p class="case-description">{{ evidence.description }}</p>
+  </div>
+  {% endif %}
+
+  <div class="facts-grid">
+    <div class="panel">
+      <p class="eyebrow">Server-Observed Facts</p>
+      <h2>Recorded at Ingestion</h2>
+      <dl class="fact-list">
+        <div>
+          <dt>Evidence UUID</dt>
+          <dd class="mono">{{ evidence.id }}</dd>
+        </div>
+        <div>
+          <dt>Case UUID</dt>
+          <dd class="mono">{{ evidence.case_id }}</dd>
+        </div>
+        <div>
+          <dt>Server Ingestion Time (UTC)</dt>
+          <dd class="mono">{{ evidence.ingested_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</dd>
+        </div>
+        <div>
+          <dt>Observed File Size</dt>
+          <dd class="mono">{{ evidence.size_bytes }} bytes</dd>
+        </div>
+        <div>
+          <dt>Immutable Original SHA-256</dt>
+          <dd class="hash-copy-row">
+            <code class="mono hash-block">{{ evidence.sha256_hex }}</code>
+            <button
+              type="button"
+              class="btn btn-secondary btn-small"
+              data-copy-text="{{ evidence.sha256_hex }}"
+              aria-label="Copy original SHA-256 hash"
+            >Copy Hash</button>
+            <span class="copy-status" aria-live="polite"></span>
+          </dd>
+        </div>
+        <div>
+          <dt>Original Filename (Untrusted Display Metadata Only)</dt>
+          <dd class="mono">{{ evidence.original_filename }}</dd>
+        </div>
+        <div>
+          <dt>Declared Media Type (Untrusted Metadata)</dt>
+          <dd class="mono">{{ evidence.content_type }}</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="panel">
+      <p class="eyebrow">User-Supplied Collection Facts</p>
+      <h2>Entered by Investigator (Not Independently Verified)</h2>
+      <dl class="fact-list">
+        <div>
+          <dt>Collection Time (User-Entered)</dt>
+          <dd class="mono">{{ evidence.collection_time_raw }}</dd>
+        </div>
+        <div>
+          <dt>Collection Timezone</dt>
+          <dd class="mono">{{ evidence.collection_timezone }}</dd>
+        </div>
+        <div>
+          <dt>Collection Source / Method</dt>
+          <dd>{{ evidence.collection_source }}</dd>
+        </div>
+        <div>
+          <dt>Submitting Account</dt>
+          <dd>
+            {% if submitting_user %}
+              {{ submitting_user.full_name }} (<span class="mono">{{ submitting_user.username }}</span>)
+            {% else %}
+              <span class="mono">{{ evidence.collected_by_id }}</span>
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt>Lab-Recorded Current Custodian</dt>
+          <dd>
+            {% if current_custodian_user %}
+              {{ current_custodian_user.full_name }} (<span class="mono">{{ current_custodian_user.username }}</span>)
+            {% else %}
+              {{ evidence.current_custodian }}
+            {% endif %}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+
+  <div class="panel panel-spaced">
+    <div class="section-header section-header-compact">
+      <div>
+        <h2>File Integrity Verification</h2>
+        <p class="section-note">
+          {% if latest_verification %}
+            Latest status:
+            <span class="badge badge-status-{{ latest_verification.status|lower }}">{{ latest_verification.status }}</span>
+            &middot; Checked <span class="mono">{{ latest_verification.verified_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</span>
+          {% else %}
+            Status: <span class="badge badge-pending">Not yet verified</span>
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="alert alert-info">
+      <strong>What SHA-256 Verification Proves:</strong> Recalculating the SHA-256 digest checks
+      <strong>byte-level integrity</strong> — whether the stored file bytes still match the original
+      ingestion hash. Hashing does <strong>not</strong> establish authenticity, provenance, or the
+      truthfulness of the file before it entered the lab.
+    </div>
+
+    <form method="post" action="/cases/{{ case.id }}/evidence/{{ evidence.id }}/verify" class="inline-assign-form">
+      <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+      <label for="notes">Verification Note (optional)</label>
+      <input id="notes" name="notes" type="text" placeholder="Routine pre-examination integrity check" class="note-input">
+      <button type="submit" class="btn btn-primary btn-small">Verify Integrity Now</button>
+    </form>
+
+    {% if verifications %}
+    <div class="table-wrap table-spaced">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Status</th>
+            <th>Operator</th>
+            <th>Observed SHA-256</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for vr, operator in verifications %}
+          <tr>
+            <td class="mono">{{ vr.verified_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</td>
+            <td><span class="badge badge-status-{{ vr.status|lower }}">{{ vr.status }}</span></td>
+            <td>{{ operator.full_name }} (<span class="mono">{{ operator.username }}</span>)</td>
+            <td class="mono">
+              {% if vr.actual_sha256 %}
+                <span title="{{ vr.actual_sha256 }}">{{ vr.actual_sha256[:16] }}&hellip;</span>
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
+            <td>{{ vr.notes or "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="panel panel-spaced">
+    <div class="section-header section-header-compact">
+      <div>
+        <h2>Chain of Custody &amp; Tamper-Evident Ledger</h2>
+        <p class="section-note">
+          Chain integrity:
+          {% if chain_report.valid %}
+            <span class="badge badge-status-match">[OK] VALID</span>
+          {% else %}
+            <span class="badge badge-status-mismatch">[!] INTEGRITY FAILURE</span>
+          {% endif %}
+          &middot; {{ evidence.chain_event_count }} event(s)
+        </p>
+        <div class="hash-copy-row table-sub">
+          <span>Head hash:</span>
+          <code class="mono hash-inline">{{ evidence.chain_head_hash }}</code>
+          <button
+            type="button"
+            class="btn btn-secondary btn-small"
+            data-copy-text="{{ evidence.chain_head_hash }}"
+            aria-label="Copy custody chain head hash"
+          >Copy Head</button>
+          <span class="copy-status" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/checkpoint">
+          Download Checkpoint JSON
+        </a>
+        <a class="btn btn-secondary btn-small" href="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/export">
+          Export Events JSON
+        </a>
+      </div>
+    </div>
+
+    <div class="alert alert-info">
+      <strong>Lab-Recorded Custodianship vs. Physical Possession:</strong> This ledger records
+      in-lab accountability transfers inside Athar; it is not independent proof of physical
+      possession outside the lab. Retaining an exported <strong>Checkpoint JSON</strong> outside
+      Athar helps detect later chain rewriting or truncation, though it is not a digital signature
+      or trusted third-party timestamp. A privileged attacker with direct database control could
+      rewrite both events and the stored head.
+    </div>
+
+    {% if not chain_report.valid %}
+    <div class="alert alert-error" role="alert">
+      <strong>Custody Chain Verification Errors:</strong>
+      <ul>
+        {% for err in chain_report.errors %}
+          <li>{{ err }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if pending_transfer %}
+    <div class="alert alert-warning">
+      <strong>Pending Transfer Request:</strong>
+      {% if pending_from_user %}{{ pending_from_user.full_name }} ({{ pending_from_user.username }}){% else %}{{ pending_transfer.from_user_id }}{% endif %}
+      &rarr;
+      {% if pending_to_user %}{{ pending_to_user.full_name }} ({{ pending_to_user.username }}){% else %}{{ pending_transfer.to_user_id }}{% endif %}
+      (requested <span class="mono">{{ pending_transfer.requested_at.strftime("%Y-%m-%d %H:%M UTC") }}</span>).
+      Current lab custodian remains unchanged until the recipient explicitly accepts.
+      {% if pending_transfer.request_notes %}
+        <div>Note: {{ pending_transfer.request_notes }}</div>
+      {% endif %}
+
+      {% if pending_transfer.to_user_id == auth.user.id %}
+      <div class="hero-actions table-spaced">
+        <form method="post" action="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/transfers/{{ pending_transfer.id }}/accept" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+          <input type="hidden" name="version" value="{{ pending_transfer.version }}">
+          <input type="text" name="notes" placeholder="Acceptance note (optional)" class="note-input">
+          <button type="submit" class="btn btn-primary btn-small">Accept Custody</button>
+        </form>
+        <form method="post" action="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/transfers/{{ pending_transfer.id }}/decline" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+          <input type="hidden" name="version" value="{{ pending_transfer.version }}">
+          <input type="text" name="notes" placeholder="Decline reason (optional)" class="note-input">
+          <button type="submit" class="btn btn-secondary btn-small">Decline</button>
+        </form>
+      </div>
+      {% elif pending_transfer.from_user_id == auth.user.id %}
+      <div class="table-spaced">
+        <form method="post" action="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/transfers/{{ pending_transfer.id }}/cancel" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+          <input type="hidden" name="version" value="{{ pending_transfer.version }}">
+          <input type="text" name="notes" placeholder="Cancellation note (optional)" class="note-input">
+          <button type="submit" class="btn btn-secondary btn-small">Cancel Pending Request</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if eligible_recipients %}
+    <div class="table-spaced">
+      <h3>Request Custody Transfer</h3>
+      <form method="post" action="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/transfers" class="inline-assign-form">
+        <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+        <label for="to_user_id">Recipient Investigator</label>
+        <select id="to_user_id" name="to_user_id" required>
+          {% for inv in eligible_recipients %}
+            <option value="{{ inv.id }}">{{ inv.username }} — {{ inv.full_name }}</option>
+          {% endfor %}
+        </select>
+        <input type="text" name="notes" placeholder="Transfer purpose (optional)" class="note-input">
+        <button type="submit" class="btn btn-primary btn-small">Request Transfer</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if auth.user.is_admin and eligible_override_users %}
+    <div class="table-spaced">
+      <h3>Administrator Custody Override</h3>
+      <form method="post" action="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/override" class="grid-form">
+        <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+        <div class="form-field">
+          <label for="override_to_user_id">New Custodian Account</label>
+          <select id="override_to_user_id" name="to_user_id" required>
+            {% for u in eligible_override_users %}
+              <option value="{{ u.id }}">{{ u.username }} — {{ u.full_name }} ({{ u.role }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="override_reason">Explicit Override Reason (required)</label>
+          <input id="override_reason" name="reason" type="text" placeholder="Custodian unavailable; lab supervisor reassignment" required>
+        </div>
+        <div class="form-actions form-field-full">
+          <button type="submit" class="btn btn-secondary btn-small">Record Administrator Override</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if custody_events %}
+    <div class="table-wrap table-spaced">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Timestamp (UTC)</th>
+            <th>Action</th>
+            <th>Actor</th>
+            <th>Custodian Transition</th>
+            <th>Reason / Notes</th>
+            <th>Event Hash</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in custody_events %}
+          <tr>
+            <td class="mono">{{ ev.sequence_number }}</td>
+            <td class="mono">{{ ev.occurred_at_iso }}</td>
+            <td><span class="badge badge-active">{{ ev.action }}</span></td>
+            <td class="mono">{{ ev.actor_username }}</td>
+            <td>
+              {% if ev.from_custodian or ev.to_custodian %}
+                {{ ev.from_custodian or "—" }} &rarr; {{ ev.to_custodian or "—" }}
+              {% elif ev.amends_event_id %}
+                Amends <span class="mono">{{ ev.amends_event_id[:8] }}&hellip;</span>
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
+            <td>
+              {% if ev.reason %}<strong>{{ ev.reason }}</strong>{% endif %}
+              {% if ev.reason and ev.notes %} — {% endif %}
+              {{ ev.notes }}
+            </td>
+            <td class="mono" title="{{ ev.event_hash }}">{{ ev.event_hash[:12] }}&hellip;</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-spaced">
+      <h3>Append Correction / Amendment (Append-Only)</h3>
+      <p class="panel-note">Historical custody events cannot be edited or deleted. Record an amendment referring to the original event instead.</p>
+      <form method="post" action="/cases/{{ case.id }}/evidence/{{ evidence.id }}/custody/amendments" class="grid-form">
+        <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+        <div class="form-field">
+          <label for="amends_event_id">Original Event</label>
+          <select id="amends_event_id" name="amends_event_id" required>
+            {% for ev in custody_events %}
+              <option value="{{ ev.id }}">#{{ ev.sequence_number }} — {{ ev.action }} ({{ ev.occurred_at_iso }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="amendment_reason">Correction Reason (required)</label>
+          <input id="amendment_reason" name="reason" type="text" placeholder="Clarify storage locker reference" required>
+        </div>
+        <div class="form-field form-field-full">
+          <label for="amendment_notes">Amendment Details (optional)</label>
+          <input id="amendment_notes" name="notes" type="text" placeholder="Additional context">
+        </div>
+        <div class="form-actions form-field-full">
+          <button type="submit" class="btn btn-secondary btn-small">Append Amendment</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

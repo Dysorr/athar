@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="dashboard-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Laboratory Workspace</p>
+      <h1 id="dashboard-heading" class="page-heading">Dashboard</h1>
+      <p class="section-note">Educational digital evidence integrity and custody lab.</p>
+    </div>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{{ url_for('cases_list_page').path }}">Open Cases</a>
+      <a class="btn btn-secondary" href="{{ url_for('transfers_inbox_page').path }}">Transfer Inbox</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid" aria-label="Permission-scoped laboratory counts">
+    <div class="kpi-card">
+      <p class="kpi-label">Accessible Cases</p>
+      <p class="kpi-value mono">{{ accessible_case_count }}</p>
+      <a class="table-link" href="{{ url_for('cases_list_page').path }}">View cases</a>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">Evidence Items</p>
+      <p class="kpi-value mono">{{ evidence_count }}</p>
+      <a class="table-link" href="{{ url_for('reports_export_page').path }}">Reports &amp; exports</a>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">Pending Transfers</p>
+      <p class="kpi-value mono">{{ pending_transfer_count }}</p>
+      <a class="table-link" href="{{ url_for('transfers_inbox_page').path }}">Review inbox</a>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">Never Verified</p>
+      <p class="kpi-value mono">{{ never_verified_count }}</p>
+      <span class="kpi-hint">Awaiting first check</span>
+    </div>
+    <div class="kpi-card">
+      <p class="kpi-label">Latest Integrity Failures</p>
+      <p class="kpi-value mono">{{ latest_failure_count }}</p>
+      <a class="table-link" href="{{ url_for('verifications_history_page').path }}">Verification log</a>
+    </div>
+  </div>
+
+  <div class="panel panel-spaced" aria-labelledby="chart-heading">
+    <div class="section-header section-header-compact">
+      <div>
+        <h2 id="chart-heading">Latest Evidence Verification States</h2>
+        <p class="section-note">
+          Exact item counts across your {{ evidence_count }} accessible evidence record(s).
+          Each item is counted once by its most recent verification result.
+        </p>
+      </div>
+    </div>
+
+    {% if evidence_count > 0 %}
+    <div class="chart-layout">
+      <svg
+        class="state-chart-svg"
+        viewBox="0 0 540 210"
+        role="img"
+        aria-labelledby="chart-svg-title chart-svg-desc"
+      >
+        <title id="chart-svg-title">Latest evidence verification state counts</title>
+        <desc id="chart-svg-desc">
+          {% for bar in chart_bars %}{{ bar.label }}: {{ bar.count }}{% if not loop.last %}; {% endif %}{% endfor %}
+        </desc>
+        {% for bar in chart_bars %}
+          {% set y = 14 + loop.index0 * 38 %}
+          <text x="0" y="{{ y + 18 }}" class="chart-label">{{ bar.label }}</text>
+          <rect x="135" y="{{ y + 4 }}" width="320" height="20" rx="3" fill="#FBF6EC" stroke="#D9CEBC" />
+          {% if bar.width_px > 0 %}
+            <rect x="135" y="{{ y + 4 }}" width="{{ bar.width_px }}" height="20" rx="3" fill="{{ bar.color }}" />
+          {% endif %}
+          <text x="468" y="{{ y + 19 }}" class="chart-count">{{ bar.count }}</text>
+        {% endfor %}
+      </svg>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Verification State</th>
+              <th>Evidence Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for bar in chart_bars %}
+            <tr>
+              <td>
+                <span class="state-swatch" style="background-color: {{ bar.color }};" aria-hidden="true"></span>
+                {{ bar.label }}
+              </td>
+              <td class="mono">{{ bar.count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+      <p class="empty-note">No evidence items are registered in your accessible cases yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="facts-grid">
+    <div class="panel">
+      <h2>Never-Verified Evidence</h2>
+      {% if never_verified_items %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Case</th>
+                <th>Ingested (UTC)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ev, c in never_verified_items %}
+              <tr>
+                <td><a class="table-link mono" href="/cases/{{ c.id }}/evidence/{{ ev.id }}">{{ ev.evidence_number }}</a> — {{ ev.title }}</td>
+                <td class="mono">{{ c.case_number }}</td>
+                <td class="mono">{{ ev.ingested_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-note">All accessible evidence items have at least one verification record (or none exist yet).</p>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <h2>Latest Integrity Failures</h2>
+      {% if latest_failure_items %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Status</th>
+                <th>Checked (UTC)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ev, c, vr in latest_failure_items %}
+              <tr>
+                <td><a class="table-link mono" href="/cases/{{ c.id }}/evidence/{{ ev.id }}">{{ ev.evidence_number }}</a> ({{ c.case_number }})</td>
+                <td><span class="badge badge-status-{{ vr.status|lower }}">[!] {{ vr.status }}</span></td>
+                <td class="mono">{{ vr.verified_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-note">No accessible evidence items currently have a latest MISMATCH, MISSING, or ERROR status.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="facts-grid">
+    <div class="panel">
+      <h2>Pending Transfers</h2>
+      {% if pending_transfers %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Evidence</th>
+                <th>From &rarr; To</th>
+                <th>Requested (UTC)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in pending_transfers[:6] %}
+              <tr>
+                <td>
+                  {% if item.evidence and item.case %}
+                    <a class="table-link mono" href="/cases/{{ item.case.id }}/evidence/{{ item.evidence.id }}">{{ item.evidence.evidence_number }}</a>
+                  {% endif %}
+                </td>
+                <td>
+                  {{ item.from_user.username if item.from_user else "—" }}
+                  &rarr;
+                  {{ item.to_user.username if item.to_user else "—" }}
+                </td>
+                <td class="mono">{{ item.transfer.requested_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-note">No pending custody transfers in your accessible cases.</p>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <h2>Recent Custody Activity</h2>
+      {% if recent_activity %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Action</th>
+                <th>Item / Actor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in recent_activity %}
+              <tr>
+                <td class="mono">{{ item.event.occurred_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+                <td><span class="badge badge-active">{{ item.event.action }}</span></td>
+                <td>
+                  {% if item.evidence and item.case %}
+                    <a class="table-link mono" href="/cases/{{ item.case.id }}/evidence/{{ item.evidence.id }}">{{ item.evidence.evidence_number }}</a>
+                  {% endif %}
+                  <span class="mono">({{ item.event.actor_username }})</span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-note">No custody events recorded in your accessible cases yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,5 @@
+[SYNTHETIC EDUCATIONAL FIXTURE — NOT REAL EVIDENCE]
+fixture_id=SYNTH-NET-002
+generated_for=Athar Educational Digital Evidence Integrity & Custody Lab
+note=Deterministic synthetic text artifact for classroom chain-of-custody verification exercises.
+checksum_scope=Post-ingestion byte integrity only; does not assert external authenticity.

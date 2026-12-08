@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="reports-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Audit &amp; Offline Verification</p>
+      <h1 id="reports-heading" class="page-heading">Reports &amp; Exports</h1>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard_page').path }}">Back to Dashboard</a>
+  </div>
+
+  <div class="alert alert-info">
+    <strong>Offline Chain Verification:</strong> Download both a <strong>Checkpoint JSON</strong>
+    and <strong>Events JSON</strong> for an evidence item, retain the checkpoint outside Athar,
+    and verify offline without running the web app using:
+    <code class="mono">uv run python -m scripts.verify_custody_chain --events events.json --checkpoint checkpoint.json</code>
+  </div>
+
+  <form method="get" action="{{ url_for('reports_export_page').path }}" class="filter-bar" role="search">
+    <div class="form-field">
+      <label for="q">Search case number, evidence label, title, or SHA-256</label>
+      <input id="q" name="q" type="search" value="{{ q }}" placeholder="EV-001, ATH-2026-001, hash prefix...">
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary btn-small">Search</button>
+      {% if q %}
+        <a class="btn btn-secondary btn-small" href="{{ url_for('reports_export_page').path }}">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if cases %}
+  <div class="panel panel-spaced">
+    <h2>Case-Level Reports &amp; Exports</h2>
+    <p class="section-note">
+      Each export is authorization-scoped and includes report version, UTC generation time,
+      requesting user, collection vs. ingestion facts, verification history, custody events,
+      transfer outcomes, chain checks, and explicit scope limitations.
+    </p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Status</th>
+            <th>Exports</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in cases %}
+          <tr>
+            <td>
+              <a class="table-link mono" href="/cases/{{ c.id }}">{{ c.case_number }}</a>
+              <div class="table-sub">{{ c.title }}</div>
+            </td>
+            <td><span class="badge badge-active">[{{ c.status|upper }}]</span></td>
+            <td>
+              <div class="action-stack">
+                <a class="btn btn-primary btn-small" href="/cases/{{ c.id }}/report">HTML / Save as PDF</a>
+                <a class="btn btn-secondary btn-small" href="/cases/{{ c.id }}/report.json">Case JSON</a>
+                <a class="btn btn-secondary btn-small" href="/cases/{{ c.id }}/report.csv">CSV Inventory</a>
+                <a class="btn btn-secondary btn-small" href="/cases/{{ c.id }}/report/custody.json">Custody + Checkpoints</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if items %}
+  <div class="panel">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Case / Evidence</th>
+            <th>Latest Verification</th>
+            <th>Chain Events</th>
+            <th>Exports &amp; Printable Report</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in items %}
+          <tr>
+            <td>
+              <a class="table-link mono" href="/cases/{{ row.case.id }}/evidence/{{ row.evidence.id }}">
+                {{ row.case.case_number }} / {{ row.evidence.evidence_number }}
+              </a>
+              <div class="table-sub">{{ row.evidence.title }}</div>
+            </td>
+            <td>
+              {% if row.latest_verification %}
+                <span class="badge badge-status-{{ row.latest_verification.status|lower }}">
+                  {% if row.latest_verification.status == "MATCH" %}[OK]{% else %}[!]{% endif %} {{ row.latest_verification.status }}
+                </span>
+                <div class="table-sub mono">{{ row.latest_verification.verified_at.strftime("%Y-%m-%d %H:%M UTC") }}</div>
+              {% else %}
+                <span class="badge badge-pending">[—] Not yet verified</span>
+              {% endif %}
+            </td>
+            <td class="mono">{{ row.evidence.chain_event_count }}</td>
+            <td>
+              <div class="action-stack">
+                <a class="btn btn-primary btn-small" href="/cases/{{ row.case.id }}/evidence/{{ row.evidence.id }}/report">Printable Report</a>
+                <a class="btn btn-secondary btn-small" href="/cases/{{ row.case.id }}/evidence/{{ row.evidence.id }}/custody/checkpoint">Checkpoint JSON</a>
+                <a class="btn btn-secondary btn-small" href="/cases/{{ row.case.id }}/evidence/{{ row.evidence.id }}/custody/export">Events JSON</a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if pagination.total_pages > 1 %}
+    <nav class="pagination" aria-label="Reports pagination">
+      {% if pagination.has_prev %}
+        <a class="btn btn-secondary btn-small" href="/reports?q={{ q|urlencode }}&page={{ pagination.page - 1 }}">Previous</a>
+      {% endif %}
+      <span class="pagination-meta">Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
+      {% if pagination.has_next %}
+        <a class="btn btn-secondary btn-small" href="/reports?q={{ q|urlencode }}&page={{ pagination.page + 1 }}">Next</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="panel">
+    <p class="empty-note">No evidence items are available for export in your accessible cases.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

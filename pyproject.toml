@@ -1,0 +1,29 @@
+[project]
+name = "athar"
+version = "0.1.0"
+description = "Athar (أثر) — Educational Digital Evidence Integrity & Custody Lab"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.14.0,<2.0.0",
+    "argon2-cffi>=23.1.0,<26.0.0",
+    "fastapi>=0.115.0,<1.0.0",
+    "jinja2>=3.1.4,<4.0.0",
+    "pydantic-settings>=2.7.0,<3.0.0",
+    "python-dotenv>=1.0.1,<2.0.0",
+    "python-multipart>=0.0.20,<1.0.0",
+    "sqlalchemy>=2.0.36,<3.0.0",
+    "tzdata>=2025.2",
+    "uvicorn[standard]>=0.34.0,<1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0,<1.0.0",
+    "pytest>=9.0.3,<10",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

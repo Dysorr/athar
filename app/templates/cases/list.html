@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="cases-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Case Workspace</p>
+      <h1 id="cases-heading" class="page-heading">Cases</h1>
+    </div>
+    <p class="section-note">
+      {% if auth.user.is_admin %}
+        Administrator view: all laboratory cases are visible.
+      {% else %}
+        Investigator view: only cases explicitly assigned to your account are visible.
+      {% endif %}
+    </p>
+  </div>
+
+  {% if error_message %}
+    <div class="alert alert-error" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  {% if auth.user.is_admin %}
+  <div class="panel panel-spaced">
+    <h2>Create Case</h2>
+    <form method="post" action="{{ url_for('cases_create_submit').path }}" class="grid-form" data-prevent-double-submit>
+      <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+      <div class="form-field">
+        <label for="case_number">Case Number</label>
+        <input id="case_number" name="case_number" type="text" placeholder="ATH-2026-001" required>
+      </div>
+      <div class="form-field">
+        <label for="title">Title</label>
+        <input id="title" name="title" type="text" placeholder="Workstation Disk Acquisition" required>
+      </div>
+      <div class="form-field form-field-full">
+        <label for="description">Description</label>
+        <textarea id="description" name="description" rows="3" placeholder="Scope and educational lab context"></textarea>
+      </div>
+      <div class="form-actions form-field-full">
+        <button type="submit" class="btn btn-primary" data-loading-text="Creating...">Create Case</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
+
+  <form method="get" action="{{ url_for('cases_list_page').path }}" class="filter-bar" role="search">
+    <div class="form-field">
+      <label for="q">Search accessible cases</label>
+      <input id="q" name="q" type="search" value="{{ q or '' }}" placeholder="Case number, title, or description...">
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary btn-small">Search</button>
+      {% if q %}
+        <a class="btn btn-secondary btn-small" href="{{ url_for('cases_list_page').path }}">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if cases %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Case Number</th>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Created (UTC)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for case in cases %}
+        <tr>
+          <td><a class="table-link mono" href="/cases/{{ case.id }}">{{ case.case_number }}</a></td>
+          <td>{{ case.title }}</td>
+          <td><span class="badge badge-active">[{{ case.status|upper }}]</span></td>
+          <td class="mono">{{ case.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination and pagination.total_pages > 1 %}
+  <nav class="pagination" aria-label="Cases pagination">
+    {% if pagination.has_prev %}
+      <a class="btn btn-secondary btn-small" href="/cases?q={{ (q or '')|urlencode }}&page={{ pagination.page - 1 }}">Previous</a>
+    {% endif %}
+    <span class="pagination-meta">Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
+    {% if pagination.has_next %}
+      <a class="btn btn-secondary btn-small" href="/cases?q={{ (q or '')|urlencode }}&page={{ pagination.page + 1 }}">Next</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="panel">
+    <p class="empty-note">
+      {% if auth.user.is_admin %}
+        No cases have been created yet.
+      {% else %}
+        No cases are currently assigned to your account.
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

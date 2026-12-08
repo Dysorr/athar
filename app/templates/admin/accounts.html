@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="accounts-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Administration</p>
+      <h1 id="accounts-heading" class="page-heading">Local Accounts</h1>
+    </div>
+    <p class="section-note">Accounts are disabled rather than deleted to preserve custody audit history.</p>
+  </div>
+
+  {% if error_message %}
+    <div class="alert alert-error" role="alert">{{ error_message }}</div>
+  {% endif %}
+
+  <div class="panel panel-spaced">
+    <h2>Create Account</h2>
+    <form method="post" action="{{ url_for('admin_create_account_submit').path }}" class="grid-form">
+      <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+      <div class="form-field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" placeholder="investigator1" required>
+      </div>
+      <div class="form-field">
+        <label for="full_name">Full Name</label>
+        <input id="full_name" name="full_name" type="text" placeholder="Layla Mansour" required>
+      </div>
+      <div class="form-field">
+        <label for="email">Email (optional)</label>
+        <input id="email" name="email" type="email" placeholder="layla@lab.local">
+      </div>
+      <div class="form-field">
+        <label for="role">Role</label>
+        <select id="role" name="role" required>
+          <option value="investigator">Investigator</option>
+          <option value="administrator">Administrator</option>
+        </select>
+      </div>
+      <div class="form-field form-field-full">
+        <label for="password">Initial Password (min 12 characters)</label>
+        <input id="password" name="password" type="password" minlength="12" autocomplete="new-password" required>
+      </div>
+      <div class="form-actions form-field-full">
+        <button type="submit" class="btn btn-primary">Create Account</button>
+      </div>
+    </form>
+  </div>
+
+  <form method="get" action="{{ url_for('admin_accounts_page').path }}" class="filter-bar" role="search">
+    <div class="form-field">
+      <label for="q">Search accounts</label>
+      <input id="q" name="q" type="search" value="{{ q or '' }}" placeholder="Username, full name, email, or role...">
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary btn-small">Search</button>
+      {% if q %}
+        <a class="btn btn-secondary btn-small" href="{{ url_for('admin_accounts_page').path }}">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full Name</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for account in users %}
+        <tr>
+          <td class="mono">{{ account.username }}</td>
+          <td>{{ account.full_name }}</td>
+          <td>{{ account.role }}</td>
+          <td>
+            {% if account.is_active %}
+              <span class="badge badge-active">[OK] Active</span>
+            {% else %}
+              <span class="badge badge-pending">[—] Disabled</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if account.id == auth.user.id %}
+              <span class="section-note">Current session</span>
+            {% elif account.is_active %}
+              <form method="post" action="/admin/accounts/{{ account.id }}/disable" class="inline-form" data-prevent-double-submit>
+                <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+                <button type="submit" class="btn btn-small btn-secondary" data-loading-text="Disabling...">Disable</button>
+              </form>
+            {% else %}
+              <form method="post" action="/admin/accounts/{{ account.id }}/enable" class="inline-form" data-prevent-double-submit>
+                <input type="hidden" name="csrf_token" value="{{ auth.csrf_token }}">
+                <button type="submit" class="btn btn-small btn-primary" data-loading-text="Enabling...">Enable</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination and pagination.total_pages > 1 %}
+  <nav class="pagination" aria-label="Accounts pagination">
+    {% if pagination.has_prev %}
+      <a class="btn btn-secondary btn-small" href="/admin/accounts?q={{ (q or '')|urlencode }}&page={{ pagination.page - 1 }}">Previous</a>
+    {% endif %}
+    <span class="pagination-meta">Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
+    {% if pagination.has_next %}
+      <a class="btn btn-secondary btn-small" href="/admin/accounts?q={{ (q or '')|urlencode }}&page={{ pagination.page + 1 }}">Next</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

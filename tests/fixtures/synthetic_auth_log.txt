@@ -1,0 +1,6 @@
+[SYNTHETIC EDUCATIONAL FIXTURE — NOT REAL EVIDENCE]
+fixture_id=SYNTH-AUTH-001
+generated_for=Athar Educational Digital Evidence Integrity & Custody Lab
+2026-12-08T08:15:00Z host=lab-workstation-01 service=sshd event=accepted_publickey user=fictional_analyst
+2026-12-08T08:16:12Z host=lab-workstation-01 service=sudo event=session_opened user=fictional_analyst
+2026-12-08T08:19:45Z host=lab-workstation-01 service=sshd event=session_closed user=fictional_analyst

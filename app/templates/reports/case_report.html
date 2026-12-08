@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="case-report-heading">
+  <div class="section-header no-print">
+    <div>
+      <p class="eyebrow">Case Integrity &amp; Custody Report (v{{ report.report_version }})</p>
+      <h1 id="case-report-heading" class="page-heading">{{ report.case.case_number }} &middot; {{ report.case.title }}</h1>
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="btn btn-primary" data-print-page>Print / Save as PDF</button>
+      <a class="btn btn-secondary" href="/cases/{{ report.case.id }}/report.json">Download JSON</a>
+      <a class="btn btn-secondary" href="/cases/{{ report.case.id }}/report.csv">Download CSV</a>
+      <a class="btn btn-secondary" href="/cases/{{ report.case.id }}/report/custody.json">Custody + Checkpoints JSON</a>
+      <a class="btn btn-secondary" href="/cases/{{ report.case.id }}">Back to Case</a>
+    </div>
+  </div>
+
+  {% if report.synthetic_data_notice %}
+  <div class="alert alert-warning" role="note">
+    <strong>Synthetic Data Label:</strong> {{ report.synthetic_data_notice }}
+  </div>
+  {% endif %}
+
+  <div class="panel panel-spaced">
+    <h2>Report Metadata &amp; Case Details</h2>
+    <dl class="fact-list">
+      <div>
+        <dt>Report Schema Version</dt>
+        <dd class="mono">{{ report.report_version }}</dd>
+      </div>
+      <div>
+        <dt>Generated At (UTC)</dt>
+        <dd class="mono">{{ report.generated_at_utc }}</dd>
+      </div>
+      <div>
+        <dt>Requested By</dt>
+        <dd>{{ report.requested_by.full_name }} (<span class="mono">{{ report.requested_by.username }}</span>, {{ report.requested_by.role }})</dd>
+      </div>
+      <div>
+        <dt>Case Identifier &amp; Status</dt>
+        <dd><span class="mono">{{ report.case.case_number }}</span> ({{ report.case.status }}) &middot; UUID: <span class="mono">{{ report.case.id }}</span></dd>
+      </div>
+      <div>
+        <dt>Case Created (UTC)</dt>
+        <dd class="mono">{{ report.case.created_at_utc }}</dd>
+      </div>
+      {% if report.case.description %}
+      <div>
+        <dt>Case Description</dt>
+        <dd>{{ report.case.description }}</dd>
+      </div>
+      {% endif %}
+      <div>
+        <dt>Assigned Investigators</dt>
+        <dd>
+          {% if report.case.assigned_members %}
+            {% for m in report.case.assigned_members %}
+              {{ m.full_name }} (<span class="mono">{{ m.username }}</span>){% if not loop.last %}, {% endif %}
+            {% endfor %}
+          {% else %}
+            None assigned
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+  </div>
+
+  <div class="panel panel-spaced">
+    <h2>Evidence Inventory ({{ report.evidence_inventory|length }})</h2>
+    {% if report.evidence_inventory %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Label &amp; Title</th>
+              <th>Original SHA-256 (Server-Recorded)</th>
+              <th>Size</th>
+              <th>Latest Verification</th>
+              <th>Custody Chain</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in report.evidence_inventory %}
+            <tr>
+              <td>
+                <strong class="mono">{{ ev.evidence_number }}</strong> — {{ ev.title }}
+                <div class="table-sub">Current custodian: {{ ev.current_lab_custodian.username or ev.current_lab_custodian.label }}</div>
+              </td>
+              <td class="mono hash-inline">{{ ev.server_ingestion_facts.original_sha256 }}</td>
+              <td class="mono">{{ ev.server_ingestion_facts.size_bytes }} B</td>
+              <td>
+                <span class="badge badge-status-{{ ev.latest_verification_status|lower }}">
+                  {% if ev.latest_verification_status == "MATCH" %}[OK]{% elif ev.latest_verification_status == "NEVER_VERIFIED" %}[—]{% else %}[!]{% endif %}
+                  {{ ev.latest_verification_status }}
+                </span>
+                {% if ev.latest_verification_at_utc %}
+                  <div class="table-sub mono">{{ ev.latest_verification_at_utc }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {% if ev.custody_chain_verification.valid %}[OK] VALID{% else %}[!] INVALID{% endif %}
+                ({{ ev.custody_chain_verification.event_count }} events)
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-note">No evidence items are registered in this case.</p>
+    {% endif %}
+  </div>
+
+  {% for ev in report.evidence_inventory %}
+  <div class="panel panel-spaced">
+    <h2>{{ ev.evidence_number }} — {{ ev.title }}</h2>
+    {% if ev.description %}
+      <p class="case-description">{{ ev.description }}</p>
+    {% endif %}
+
+    <div class="facts-grid">
+      <div>
+        <h3>Server-Recorded Ingestion Facts</h3>
+        <dl class="fact-list">
+          <div><dt>Ingestion Time (UTC)</dt><dd class="mono">{{ ev.server_ingestion_facts.ingested_at_utc }}</dd></div>
+          <div><dt>Observed Byte Size</dt><dd class="mono">{{ ev.server_ingestion_facts.size_bytes }} bytes</dd></div>
+          <div><dt>Original SHA-256</dt><dd class="mono hash-inline">{{ ev.server_ingestion_facts.original_sha256 }}</dd></div>
+          <div><dt>Original Filename (Untrusted Metadata)</dt><dd class="mono">{{ ev.server_ingestion_facts.original_filename_untrusted }}</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3>User-Supplied Collection Facts (Unverified)</h3>
+        <dl class="fact-list">
+          <div><dt>Collection Time</dt><dd class="mono">{{ ev.user_collection_facts_unverified.collection_time_raw }}</dd></div>
+          <div><dt>Collection Timezone</dt><dd class="mono">{{ ev.user_collection_facts_unverified.collection_timezone }}</dd></div>
+          <div><dt>Collection Source</dt><dd>{{ ev.user_collection_facts_unverified.collection_source }}</dd></div>
+          <div><dt>Submitted By</dt><dd class="mono">{{ ev.user_collection_facts_unverified.submitted_by_username or "—" }}</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <h3>Verification History ({{ ev.verification_history|length }})</h3>
+    {% if ev.verification_history %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp (UTC)</th>
+              <th>Status</th>
+              <th>Operator</th>
+              <th>Observed SHA-256</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for vr in ev.verification_history %}
+            <tr>
+              <td class="mono">{{ vr.verified_at_utc }}</td>
+              <td>{{ vr.status }}</td>
+              <td class="mono">{{ vr.operator_username }}</td>
+              <td class="mono hash-inline">{{ vr.actual_sha256 or "—" }}</td>
+              <td>{{ vr.notes or "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-note">Not yet verified.</p>
+    {% endif %}
+
+    <h3>Transfer Outcomes ({{ ev.transfer_outcomes|length }})</h3>
+    {% if ev.transfer_outcomes %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>From &rarr; To</th>
+              <th>Requested (UTC)</th>
+              <th>Resolved (UTC)</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tr in ev.transfer_outcomes %}
+            <tr>
+              <td>{{ tr.status }}</td>
+              <td class="mono">{{ tr.from_username or "—" }} &rarr; {{ tr.to_username or "—" }}</td>
+              <td class="mono">{{ tr.requested_at_utc }}</td>
+              <td class="mono">{{ tr.resolved_at_utc or "—" }}</td>
+              <td>{{ tr.request_notes }}{% if tr.request_notes and tr.resolution_notes %} / {% endif %}{{ tr.resolution_notes }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-note">No transfer requests recorded.</p>
+    {% endif %}
+
+    <h3>Custody Ledger &amp; Chain Verification</h3>
+    <p class="section-note">
+      Chain check:
+      <strong>{% if ev.custody_chain_verification.valid %}[OK] VALID{% else %}[!] INVALID{% endif %}</strong>
+      &middot; {{ ev.custody_chain_verification.event_count }} event(s) &middot; Head:
+      <code class="mono hash-inline">{{ ev.custody_chain_verification.head_hash }}</code>
+    </p>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Timestamp (UTC)</th>
+            <th>Action</th>
+            <th>Actor</th>
+            <th>Transition</th>
+            <th>Reason / Notes</th>
+            <th>Event Hash</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ce in ev.custody_events %}
+          <tr>
+            <td class="mono">{{ ce.sequence_number }}</td>
+            <td class="mono">{{ ce.occurred_at_utc }}</td>
+            <td>{{ ce.action }}</td>
+            <td class="mono">{{ ce.actor_username }}</td>
+            <td>{{ ce.from_custodian or "—" }} &rarr; {{ ce.to_custodian or "—" }}</td>
+            <td>{{ ce.reason }}{% if ce.reason and ce.notes %} — {% endif %}{{ ce.notes }}</td>
+            <td class="mono hash-inline">{{ ce.event_hash }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="panel">
+    <h2>Scope &amp; Limitations</h2>
+    <ul>
+      {% for item in report.limitations %}
+        <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

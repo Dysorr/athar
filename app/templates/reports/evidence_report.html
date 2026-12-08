@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="report-heading">
+  <div class="section-header no-print">
+    <div>
+      <p class="eyebrow">Evidence Custody &amp; Integrity Report</p>
+      <h1 id="report-heading" class="page-heading">{{ case.case_number }} &middot; {{ evidence.evidence_number }}</h1>
+    </div>
+    <div class="hero-actions">
+      <button type="button" class="btn btn-primary" data-print-page>Print / Save PDF</button>
+      <a class="btn btn-secondary" href="/cases/{{ case.id }}/evidence/{{ evidence.id }}">Back to Evidence</a>
+    </div>
+  </div>
+
+  <div class="panel panel-spaced">
+    <h2>Summary</h2>
+    <dl class="fact-list">
+      <div>
+        <dt>Report Generated (UTC)</dt>
+        <dd class="mono">{{ generated_at_utc.strftime("%Y-%m-%d %H:%M:%S UTC") }}</dd>
+      </div>
+      <div>
+        <dt>Case</dt>
+        <dd>{{ case.case_number }} — {{ case.title }}</dd>
+      </div>
+      <div>
+        <dt>Evidence Item</dt>
+        <dd>{{ evidence.evidence_number }} — {{ evidence.title }} (<span class="mono">{{ evidence.id }}</span>)</dd>
+      </div>
+      <div>
+        <dt>Immutable Original SHA-256</dt>
+        <dd class="mono hash-block">{{ evidence.sha256_hex }}</dd>
+      </div>
+      <div>
+        <dt>Server Ingestion Time (UTC) &amp; Size</dt>
+        <dd class="mono">{{ evidence.ingested_at.strftime("%Y-%m-%d %H:%M:%S UTC") }} &middot; {{ evidence.size_bytes }} bytes</dd>
+      </div>
+      <div>
+        <dt>User-Supplied Collection Time (Not Independently Verified)</dt>
+        <dd class="mono">{{ evidence.collection_time_raw }} ({{ evidence.collection_timezone }}) &middot; Source: {{ evidence.collection_source }}</dd>
+      </div>
+      <div>
+        <dt>Lab-Recorded Current Custodian</dt>
+        <dd>
+          {% if current_custodian_user %}
+            {{ current_custodian_user.full_name }} ({{ current_custodian_user.username }})
+          {% else %}
+            {{ evidence.current_custodian }}
+          {% endif %}
+        </dd>
+      </div>
+      <div>
+        <dt>Custody Hash-Chain Verification</dt>
+        <dd>
+          {% if chain_report.valid %}[OK] VALID{% else %}[!] INTEGRITY FAILURE{% endif %}
+          &middot; {{ evidence.chain_event_count }} event(s) &middot; Head:
+          <span class="mono">{{ evidence.chain_head_hash }}</span>
+        </dd>
+      </div>
+    </dl>
+  </div>
+
+  <div class="panel panel-spaced">
+    <h2>Verification History ({{ verifications|length }})</h2>
+    {% if verifications %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Timestamp (UTC)</th>
+              <th>Status</th>
+              <th>Operator</th>
+              <th>Observed SHA-256</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for vr, operator in verifications %}
+            <tr>
+              <td class="mono">{{ vr.verified_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</td>
+              <td>{{ vr.status }}</td>
+              <td>{{ operator.full_name }} ({{ operator.username }})</td>
+              <td class="mono">{{ vr.actual_sha256 or "—" }}</td>
+              <td>{{ vr.notes or "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-note">Not yet verified.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Append-Only Custody Ledger ({{ custody_events|length }})</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Timestamp (UTC)</th>
+            <th>Action</th>
+            <th>Actor</th>
+            <th>Transition / Reference</th>
+            <th>Reason / Notes</th>
+            <th>Event Hash</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ev in custody_events %}
+          <tr>
+            <td class="mono">{{ ev.sequence_number }}</td>
+            <td class="mono">{{ ev.occurred_at_iso }}</td>
+            <td>{{ ev.action }}</td>
+            <td class="mono">{{ ev.actor_username }}</td>
+            <td>
+              {% if ev.from_custodian or ev.to_custodian %}
+                {{ ev.from_custodian or "—" }} &rarr; {{ ev.to_custodian or "—" }}
+              {% elif ev.amends_event_id %}
+                Amends {{ ev.amends_event_id }}
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
+            <td>{{ ev.reason }}{% if ev.reason and ev.notes %} — {% endif %}{{ ev.notes }}</td>
+            <td class="mono">{{ ev.event_hash }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

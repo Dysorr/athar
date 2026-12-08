@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="section-block section-first" aria-labelledby="verifications-heading">
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Integrity Log</p>
+      <h1 id="verifications-heading" class="page-heading">Verification History</h1>
+    </div>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard_page').path }}">Back to Dashboard</a>
+  </div>
+
+  <form method="get" action="{{ url_for('verifications_history_page').path }}" class="filter-bar" role="search">
+    <div class="form-field">
+      <label for="q">Search case, evidence, operator, or notes</label>
+      <input id="q" name="q" type="search" value="{{ q }}" placeholder="EV-001, case number, username...">
+    </div>
+    <div class="form-field">
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="" {% if not status_filter %}selected{% endif %}>All statuses</option>
+        <option value="MATCH" {% if status_filter == "MATCH" %}selected{% endif %}>MATCH</option>
+        <option value="MISMATCH" {% if status_filter == "MISMATCH" %}selected{% endif %}>MISMATCH</option>
+        <option value="MISSING" {% if status_filter == "MISSING" %}selected{% endif %}>MISSING</option>
+        <option value="ERROR" {% if status_filter == "ERROR" %}selected{% endif %}>ERROR</option>
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary btn-small">Filter</button>
+      {% if q or status_filter %}
+        <a class="btn btn-secondary btn-small" href="{{ url_for('verifications_history_page').path }}">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if items %}
+  <div class="panel">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Case / Evidence</th>
+            <th>Status</th>
+            <th>Operator</th>
+            <th>Observed SHA-256</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in items %}
+          <tr>
+            <td class="mono">{{ row.verification.verified_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</td>
+            <td>
+              <a class="table-link mono" href="/cases/{{ row.case.id }}/evidence/{{ row.evidence.id }}">
+                {{ row.case.case_number }} / {{ row.evidence.evidence_number }}
+              </a>
+              <div class="table-sub">{{ row.evidence.title }}</div>
+            </td>
+            <td>
+              <span class="badge badge-status-{{ row.verification.status|lower }}">
+                {% if row.verification.status == "MATCH" %}[OK]{% else %}[!]{% endif %} {{ row.verification.status }}
+              </span>
+            </td>
+            <td>{{ row.operator.full_name }} (<span class="mono">{{ row.operator.username }}</span>)</td>
+            <td class="mono">
+              {% if row.verification.actual_sha256 %}
+                <span title="{{ row.verification.actual_sha256 }}">{{ row.verification.actual_sha256[:16] }}&hellip;</span>
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
+            <td>{{ row.verification.notes or "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if pagination.total_pages > 1 %}
+    <nav class="pagination" aria-label="Verification history pagination">
+      {% if pagination.has_prev %}
+        <a class="btn btn-secondary btn-small" href="/verifications?q={{ q|urlencode }}&status={{ status_filter|urlencode }}&page={{ pagination.page - 1 }}">Previous</a>
+      {% endif %}
+      <span class="pagination-meta">Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total }} total)</span>
+      {% if pagination.has_next %}
+        <a class="btn btn-secondary btn-small" href="/verifications?q={{ q|urlencode }}&status={{ status_filter|urlencode }}&page={{ pagination.page + 1 }}">Next</a>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="panel">
+    <p class="empty-note">No verification checks match your current filter in accessible cases.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

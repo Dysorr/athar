@@ -1,0 +1,76 @@
+name: Athar CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install locked dependencies
+        run: uv sync --frozen
+
+      - name: Run full pytest suite
+        run: uv run pytest -v
+
+      - name: Smoke-test offline custody chain verifier CLI
+        shell: bash
+        run: |
+          uv run python -c "
+          import json, tempfile
+          from pathlib import Path
+          from scripts.seed_demo import seed_demo_environment
+          from app.config import Settings
+          from app.db import build_engine, build_session_factory
+          from app.models.evidence import Evidence
+          from app.models.user import User
+          from app.services.custody import export_custody_checkpoint, export_custody_events_bundle
+          from scripts.verify_custody_chain import main as verify_main
+          from sqlalchemy import select
+
+          with tempfile.TemporaryDirectory() as td:
+              demo_dir = Path(td) / 'demo'
+              seeded = seed_demo_environment(str(demo_dir))
+              settings = Settings(
+                  env='development',
+                  data_dir=demo_dir,
+                  evidence_dir=demo_dir / 'evidence',
+                  database_url=str(seeded['database_url']),
+              )
+              engine = build_engine(settings)
+              try:
+                  with build_session_factory(engine)() as db:
+                      ev = db.get(Evidence, seeded['evidence_ids'][0])
+                      actor = db.scalar(select(User).where(User.username == 'demo_analyst_a'))
+                      cp = export_custody_checkpoint(db, evidence=ev, actor=actor)
+                      bundle = export_custody_events_bundle(db, evidence=ev, actor=actor)
+              finally:
+                  engine.dispose()
+
+              cp_file = Path(td) / 'checkpoint.json'
+              ev_file = Path(td) / 'events.json'
+              cp_file.write_text(json.dumps(cp), encoding='utf-8')
+              ev_file.write_text(json.dumps(bundle), encoding='utf-8')
+              rc = verify_main(['--events', str(ev_file), '--checkpoint', str(cp_file)])
+              assert rc == 0, f'Offline verifier failed with exit code {rc}'
+              print('Offline custody chain verifier passed.')
+          "
